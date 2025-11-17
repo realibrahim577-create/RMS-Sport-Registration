@@ -1,0 +1,349 @@
+<!--
+Cloned site: "Sports Team Registration" (based on https://professional-team-name-gene-629.created.app)
+Files in this single document:
+  - index.html  (standalone HTML file you can upload to GitHub Pages)
+
+Features:
+  - Recreates the three-step team registration form (Team Info → Team Members → Review & Submit)
+  - Client-side validation for required fields
+  - Submits form data to Formspree (no backend required). Replace FORMSPREE_ENDPOINT with your endpoint.
+  - On success, sends response to your email via Formspree and shows confirmation to user.
+
+Deployment:
+  1) Create a free Formspree form and copy its endpoint (https://formspree.io/f/yourFormId)
+  2) Replace the FORMSPREE_ENDPOINT constant below with your Formspree URL
+  3) Push this file (index.html) to a GitHub repository and enable GitHub Pages (or use Netlify / Vercel)
+
+Legal note: you confirmed you own/have permission to clone this site.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Sports Team Registration</title>
+  <style>
+  :root{
+    --bg:#0d1b2a;
+    --card:#ffffff;
+    --accent:#b30000;
+    --accent-dark:#7a0000;
+    --muted:#8892a0;
+    --text:#0f172a;
+  }
+
+  body{
+    font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+  }
+
+  .container{max-width:920px;margin:40px auto;padding:20px}
+  .card{
+    background:var(--card);
+    padding:32px;
+    border-radius:16px;
+    box-shadow:0 10px 40px rgba(0,0,0,.22);
+    border-top:6px solid var(--accent);
+  }
+
+  h1{margin:0 0 10px;font-size:26px;font-weight:700;color:var(--accent-dark)}
+  .step{font-weight:600;color:var(--muted);margin-bottom:20px;font-size:14px}
+
+  label{display:block;margin-top:16px;font-weight:600;color:var(--text)}
+  input[type=text],input[type=email],select,textarea,input[type=number]{
+    width:100%;padding:12px 14px;border:1px solid #d7dce5;border-radius:10px;margin-top:6px;font-size:15px;background:#f9fafb;
+  }
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+  .sports-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:10px}
+  .sport{
+    border:1px solid #e6e9ef;
+    padding:14px;
+    border-radius:12px;
+    background:#fdfdfd;
+    transition:.2s;
+  }
+  .sport:hover{box-shadow:0 0 12px rgba(0,0,0,.1)}
+  .muted{color:var(--muted);font-size:13px}
+
+  .actions{display:flex;gap:10px;align-items:center;margin-top:26px}
+  button{
+    background:var(--accent);
+    color:#fff;
+    border:0;
+    padding:12px 20px;
+    border-radius:10px;
+    font-weight:700;
+    cursor:pointer;
+    font-size:15px;
+    transition:.2s;
+  }
+  button:hover{background:var(--accent-dark)}
+  button.ghost{
+    background:#e8ecf7;
+    color:var(--accent-dark);
+    border:1px solid rgba(0,0,0,.08);
+  }
+
+  .note{font-size:13px;color:var(--muted)}
+  .success{
+    background:#eafff1;border:1px solid #baf2d5;padding:12px;border-radius:10px;margin-top:16px;color:#0f5132;
+  }
+  .error{
+    background:#fff2f0;border:1px solid #ffb8b8;padding:12px;border-radius:10px;margin-top:16px;color:#842029;
+  }
+
+  .step-panel{display:none}
+  .step-panel.active{display:block}
+
+  @media (max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Sports Team Registration</h1>
+      <div class="step">Step <span id="currentStep">1</span> of 3: <span id="stepTitle">Team Information</span></div>
+
+      <form id="regForm">
+        <!-- STEP 1: Team Info -->
+        <div class="step-panel active" data-step="1" id="step1">
+          <p class="note">Support Contact - Directors and Co-Directors: +92 339 1006687 / +92 336 4005685</p>
+
+          <label for="teamName">Team Name *</label>
+          <input id="teamName" name="teamName" type="text" required />
+
+          <label for="institution">Institution Name *</label>
+          <input id="institution" name="institution" type="text" required />
+
+          <div class="grid">
+            <div>
+              <label for="leader">Team Leader *</label>
+              <input id="leader" name="leader" type="text" required />
+            </div>
+            <div>
+              <label for="leaderContact">Team Leader Contact *</label>
+              <input id="leaderContact" name="leaderContact" type="text" required />
+            </div>
+          </div>
+
+          <div class="grid">
+            <div>
+              <label for="faculty">Responsible Faculty Member/Chaperone *</label>
+              <input id="faculty" name="faculty" type="text" required />
+            </div>
+            <div>
+              <label for="facultyContact">Faculty Member Contact *</label>
+              <input id="facultyContact" name="facultyContact" type="text" required />
+            </div>
+          </div>
+
+          <label style="margin-top:14px">Sports Participating In * (Select multiple)</label>
+          <div class="sports-group" id="sportsList">
+            <!-- Each sport block includes checkbox, players, and fee. -->
+          </div>
+
+        </div>
+
+        <!-- STEP 2: Team Members -->
+        <div class="step-panel" data-step="2" id="step2">
+          <label for="teamCount">How many team members will you add?</label>
+          <input id="teamCount" name="teamCount" type="number" min="1" max="30" value="5" />
+          <div id="membersContainer" style="margin-top:12px"></div>
+        </div>
+
+        <!-- STEP 3: Review & Submit -->
+        <div class="step-panel" data-step="3" id="step3">
+          <h3>Review your submission</h3>
+          <div id="reviewBox" style="white-space:pre-wrap;margin-top:10px"></div>
+        </div>
+
+        <div class="actions">
+          <button type="button" id="prevBtn" class="ghost" style="display:none">Back</button>
+          <button type="button" id="nextBtn">Next</button>
+          <div style="flex:1"></div>
+          <div class="note">All fields marked * are required.</div>
+        </div>
+
+        <div id="result" aria-live="polite"></div>
+      </form>
+
+    </div>
+  </div>
+
+<script>
+// ---------- CONFIG ----------
+const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mdkyjbad'; // <-- REPLACE with your Formspree endpoint
+
+// ---------- Sports data (based on the original site) ----------
+const sports = [
+  { id:'ludo', title:'LUDO', players:'1-1', fee:'Rs 1000' },
+  { id:'futsal', title:'Futsal', players:'5-8', fee:'Rs 3500 All team' },
+  { id:'chess', title:'Chess', players:'1-1', fee:'Rs 1000' },
+  { id:'cricket', title:'Cricket', players:'11-15', fee:'Rs 4000 All team' },
+  { id:'tabletennis', title:'Table Tennis', players:'1-2', fee:'Rs 1000 (1 player) / Rs 1500 (2 players)' },
+  { id:'volleyball', title:'Volleyball', players:'3-5', fee:'Rs 3500 All team' },
+  { id:'basketball', title:'Basketball', players:'5-8', fee:'Rs 3500 All team' },
+  { id:'pubg', title:'Pubg', players:'1-1', fee:'Rs 1000' },
+  { id:'fifa', title:'Fifa', players:'1-1', fee:'Rs 1000' },
+  { id:'tekken7', title:'Tekken 7', players:'1-1', fee:'Rs 1000' }
+];
+
+// Populate sports list
+const sportsList = document.getElementById('sportsList');
+sports.forEach(s => {
+  const div = document.createElement('div'); div.className='sport';
+  div.innerHTML = `<label><input type='checkbox' name='sports' value='${s.title}'> <strong>${s.title}</strong></label><div class='muted'>Players: ${s.players} | Fee: ${s.fee}</div>`;
+  sportsList.appendChild(div);
+});
+
+// ---------- Multi-step form logic ----------
+let currentStep = 1;
+const totalSteps = 3;
+const stepTitles = ['Team Information','Team Members','Review & Submit'];
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const currentStepSpan = document.getElementById('currentStep');
+const stepTitleSpan = document.getElementById('stepTitle');
+
+function showStep(n){
+  document.querySelectorAll('.step-panel').forEach(el => el.classList.remove('active'));
+  document.querySelector(`.step-panel[data-step='${n}']`).classList.add('active');
+  currentStep = n;
+  currentStepSpan.textContent = n;
+  stepTitleSpan.textContent = stepTitles[n-1];
+  prevBtn.style.display = (n>1)?'inline-block':'none';
+  nextBtn.textContent = (n===totalSteps)?'Submit':'Next';
+}
+
+prevBtn.addEventListener('click', () => { if(currentStep>1) showStep(currentStep-1); });
+
+nextBtn.addEventListener('click', async () => {
+  if (currentStep < totalSteps) {
+    // validate current step required fields
+    if (!validateStep(currentStep)) return;
+    if (currentStep === 1) prepareMembersUI();
+    showStep(currentStep+1);
+    if (currentStep === totalSteps) prepareReview();
+    return;
+  }
+
+  // Submit
+  if (!validateStep(currentStep)) return;
+  await submitForm();
+});
+
+function validateStep(n){
+  const panel = document.querySelector(`.step-panel[data-step='${n}']`);
+  const required = panel.querySelectorAll('[required]');
+  for (const el of required){
+    if (!el.value.trim()){
+      alert('Please fill all required fields.');
+      el.focus();
+      return false;
+    }
+  }
+  return true;
+}
+
+// ---------- Members UI generation ----------
+function prepareMembersUI(){
+  const count = parseInt(document.getElementById('teamCount').value) || 0;
+  const container = document.getElementById('membersContainer');
+  container.innerHTML='';
+  for(let i=1;i<=count;i++){
+    const div = document.createElement('div');
+    div.style.marginTop='8px';
+    div.innerHTML = `<label>Member ${i} Name *</label><input type='text' name='memberName_${i}' required><label>Member ${i} Contact</label><input type='text' name='memberContact_${i}'>`;
+    container.appendChild(div);
+  }
+}
+
+// ---------- Review ----------
+function prepareReview(){
+  const data = gatherData();
+  const box = document.getElementById('reviewBox');
+  let txt = '';
+  txt += `Team Name: ${data.teamName}
+`;
+  txt += `Institution: ${data.institution}
+`;
+  txt += `Team Leader: ${data.leader} (${data.leaderContact})
+`;
+  txt += `Faculty: ${data.faculty} (${data.facultyContact})
+`;
+  txt += `Sports: ${data.sports.join(', ')}
+`;
+  txt += `Team Members:
+`;
+  data.members.forEach((m,i)=>{ txt += `  ${i+1}. ${m.name} ${m.contact?('('+m.contact+')'):''}
+`; });
+  box.textContent = txt;
+}
+
+function gatherData(){
+  const form = document.getElementById('regForm');
+  const fd = new FormData(form);
+  const sportsSelected = [];
+  for (const v of fd.getAll('sports')) sportsSelected.push(v);
+  const members = [];
+  const memberCount = parseInt(fd.get('teamCount')) || 0;
+  for (let i=1;i<=memberCount;i++){
+    members.push({ name: fd.get('memberName_'+i) || '', contact: fd.get('memberContact_'+i) || '' });
+  }
+  return {
+    teamName: fd.get('teamName') || '',
+    institution: fd.get('institution') || '',
+    leader: fd.get('leader') || '',
+    leaderContact: fd.get('leaderContact') || '',
+    faculty: fd.get('faculty') || '',
+    facultyContact: fd.get('facultyContact') || '',
+    sports: sportsSelected,
+    members
+  };
+}
+
+// ---------- Submission ----------
+async function submitForm(){
+  const result = document.getElementById('result');
+  result.innerHTML = '';
+  const data = gatherData();
+
+  // Build payload for Formspree (flat key-value pairs)
+  const payload = new FormData();
+  payload.append('teamName', data.teamName);
+  payload.append('institution', data.institution);
+  payload.append('leader', data.leader);
+  payload.append('leaderContact', data.leaderContact);
+  payload.append('faculty', data.faculty);
+  payload.append('facultyContact', data.facultyContact);
+  payload.append('sports', data.sports.join(', '));
+  data.members.forEach((m,i)=>{
+    payload.append(`member_${i+1}_name`, m.name);
+    payload.append(`member_${i+1}_contact`, m.contact);
+  });
+
+  try{
+    const res = await fetch(FORMSPREE_ENDPOINT, { method: 'POST', body: payload, headers: { 'Accept': 'application/json' } });
+    const json = await res.json();
+    if (res.ok){
+      result.innerHTML = '<div class="success">Thank you — your registration has been submitted.</div>';
+      document.getElementById('regForm').reset();
+      showStep(1);
+    } else {
+      result.innerHTML = '<div class="error">Submission failed: ' + (json.error || 'Unknown error') + '</div>';
+    }
+  }catch(err){
+    result.innerHTML = '<div class="error">Network or server error while sending form — try again later.</div>';
+  }
+}
+
+// Initialize
+showStep(1);
+</script>
+</body>
+</html>
